@@ -1,0 +1,4 @@
+node_modules/
+invoices.db*
+nul
+npm-debug.log*

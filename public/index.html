@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Crect x='5' y='3' width='20' height='28' rx='3' fill='%23d97706' opacity='0.3'/%3E%3Crect x='10' y='1' width='20' height='28' rx='3' fill='%23d97706' opacity='0.6'/%3E%3Crect x='15' y='5' width='18' height='28' rx='3' fill='%23f59e0b' stroke='%23fbbf24' stroke-width='1.2'/%3E%3Cline x1='21' y1='16' x2='27' y2='16' stroke='%23fffbeb' stroke-width='1.8' stroke-linecap='round'/%3E%3Cline x1='21' y1='20.5' x2='27' y2='20.5' stroke='%23fffbeb' stroke-width='1.8' stroke-linecap='round'/%3E%3Cline x1='21' y1='25' x2='25' y2='25' stroke='%23fffbeb' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='19.5' cy='13' r='1.2' fill='%23f472b6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+<title>Stripe Batch Invoice Creator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f2ed;
+    --surface: #fdfcfa;
+    --surface-hover: #f5efe8;
+    --border: #e5dfd6;
+    --border-light: #efebe4;
+    --text: #2b2622;
+    --text-secondary: #6b5e53;
+    --text-muted: #8c7d6e;
+    --primary: #b45309;
+    --primary-soft: #fef3c7;
+    --primary-hover: #92400e;
+    --accent: #ca8a04;
+    --accent-soft: #fefce8;
+    --success: #4d7c0f;
+    --success-soft: #f0f7e6;
+    --error: #be123c;
+    --error-soft: #ffe4e6;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 1px 2px rgba(43,38,34,0.04), 0 1px 4px rgba(43,38,34,0.03);
+    --shadow-lg: 0 4px 16px rgba(43,38,34,0.06);
+    --transition: 0.2s ease;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    padding: 0;
+  }
+
+  h1 { font-family: 'Sora', sans-serif; font-size: 22px; font-weight: 600; letter-spacing: -0.03em; }
+  h2 { font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 16px; letter-spacing: -0.01em; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 0 24px 40px; }
+
+  .app-header { background: #1c1917; color: #fff; padding: 14px 0; margin-bottom: 28px; position: sticky; top: 0; z-index: 20; }
+  .app-header .container { display: flex; align-items: center; justify-content: space-between; padding-top: 0; padding-bottom: 0; }
+  .app-header h1 { color: #fff; }
+  .app-header .subtitle { font-size: 12px; color: #8c7d6e; font-weight: 400; letter-spacing: 0.01em; }
+  .settings-btn { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #d4cfc9; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all var(--transition); display: flex; align-items: center; gap: 6px; font-family: 'Inter', sans-serif; }
+  .settings-btn:hover { border-color: rgba(180,83,9,0.4); color: #fff; background: rgba(180,83,9,0.12); }
+  .header-acct { font-size: 11px; padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: #a89888; font-weight: 500; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.01em; }
+  .header-acct.active { border-color: rgba(77,124,15,0.4); color: #84cc16; background: rgba(77,124,15,0.1); }
+  .dark-toggle { background: none; border: none; cursor: pointer; color: #8c7d6e; padding: 6px; border-radius: 6px; display: flex; align-items: center; transition: all var(--transition); }
+  .dark-toggle:hover { color: #fbbf24; background: rgba(251,191,36,0.1); }
+
+  .batch-summary { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #a89888; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 5px 12px; border-radius: 8px; display: none; align-items: center; gap: 8px; transition: all 0.3s ease; }
+  .batch-summary.visible { display: flex; }
+  .batch-summary .count { color: #f0ece8; font-weight: 500; }
+  .batch-summary.pulse { animation: batchPulse 0.35s ease; }
+  @keyframes batchPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+
+  .sidebar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 104; display: none; backdrop-filter: blur(2px); }
+  .sidebar-overlay.open { display: block; }
+  .sidebar { position: fixed; top: 0; left: -460px; width: 460px; height: 100vh; background: var(--surface); z-index: 105; border-right: 1px solid var(--border); box-shadow: 8px 0 30px rgba(0,0,0,0.08); overflow-y: auto; transition: left 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+  .sidebar.open { left: 0; }
+  .sidebar-header { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); }
+  .sidebar-header h3 { font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 600; color: var(--text); }
+  .sidebar-close { background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 4px 8px; border-radius: var(--radius-sm); font-size: 20px; line-height: 1; transition: all var(--transition); }
+  .sidebar-close:hover { color: var(--text); background: var(--surface-hover); }
+  .sidebar-tabs { display: flex; border-bottom: 1px solid var(--border); padding: 0 24px; }
+  .sidebar-tab { padding: 12px 16px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; border: none; background: none; cursor: pointer; color: var(--text-muted); border-bottom: 2px solid transparent; transition: all var(--transition); }
+  .sidebar-tab:hover { color: var(--primary); }
+  .sidebar-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .sidebar-section-title { display: flex; align-items: center; padding: 14px 24px; background: var(--surface-hover); border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+  .sidebar-section-title .btn-icon { margin-left: auto; background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 2px 6px; border-radius: 4px; font-size: 18px; line-height: 1; transition: all var(--transition); }
+  .sidebar-section-title .btn-icon:hover { color: var(--primary); background: var(--primary-soft); }
+
+  .account-detail { padding: 16px 24px; border-bottom: 1px solid var(--border); }
+  .account-detail table { width: 100%; border-collapse: collapse; }
+  .account-detail td { padding: 4px 0; vertical-align: top; font-size: 13px; }
+  .account-detail td:first-child { padding-right: 12px; color: var(--text-muted); font-weight: 500; white-space: nowrap; width: 120px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .account-detail td:last-child { color: var(--text); word-break: break-all; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  .account-detail .masked-key { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-muted); }
+
+  .account-row { display: flex; align-items: center; padding: 10px 24px; cursor: pointer; font-size: 13px; border-bottom: 1px solid var(--border-light); transition: background 0.15s; }
+  .account-row:hover { background: var(--surface-hover); }
+  .account-row.active { background: var(--primary-soft); color: var(--primary); font-weight: 500; }
+  .account-row .acct-name { flex: 1; }
+  .account-row .acct-id { font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; margin-left: 8px; }
+  .account-row .acct-actions { display: none; gap: 4px; margin-left: 8px; }
+  .account-row:hover .acct-actions { display: flex; }
+  .account-row .acct-actions button { background: none; border: none; cursor: pointer; padding: 3px 5px; color: var(--text-muted); border-radius: 4px; font-size: 14px; line-height: 1; transition: all var(--transition); }
+  .account-row .acct-actions button:hover { color: var(--primary); background: var(--border); }
+  .account-row .acct-actions button.danger:hover { color: var(--error); background: var(--error-soft); }
+
+  .add-account-form { padding: 20px 24px; border-bottom: 1px solid var(--border); display: none; }
+  .add-account-form.open { display: block; }
+  .add-account-form .field { margin-bottom: 12px; }
+  .add-account-form label { display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+  .add-account-form input, .add-account-form select { width: 100%; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; outline: none; font-family: 'Inter', sans-serif; transition: all var(--transition); background: var(--surface); color: var(--text); }
+  .add-account-form input:focus, .add-account-form select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(180,83,9,0.08); }
+  .add-account-form .form-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .add-account-form .form-actions button { padding: 9px 20px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all var(--transition); font-family: 'Inter', sans-serif; }
+  .add-account-form .form-actions .btn-save { background: var(--primary); color: #fff; }
+  .add-account-form .form-actions .btn-save:hover { background: var(--primary-hover); }
+  .add-account-form .form-actions .btn-cancel { background: var(--surface-hover); color: var(--text-secondary); }
+  .add-account-form .form-actions .btn-cancel:hover { background: var(--border); }
+
+  .acct-search { padding: 12px 24px; }
+  .acct-search input { width: 100%; padding: 8px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; outline: none; font-family: 'Inter', sans-serif; transition: all var(--transition); background: var(--surface); color: var(--text); }
+  .acct-search input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(180,83,9,0.08); }
+  .acct-list { max-height: 320px; overflow-y: auto; }
+
+  .card { background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); padding: 28px; margin-bottom: 24px; border: 1px solid var(--border); transition: box-shadow var(--transition); }
+  .card:hover { box-shadow: var(--shadow-lg); }
+
+  .tabs { display: flex; gap: 0; margin-bottom: 0; border-bottom: 1px solid var(--border); background: var(--surface-hover); border-radius: 12px 12px 0 0; overflow: hidden; }
+  .tab-btn { padding: 12px 24px; border: none; background: transparent; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-secondary); border-bottom: 2px solid transparent; transition: all var(--transition); font-family: 'Inter', sans-serif; position: relative; }
+  .tab-btn:hover { color: var(--primary); background: rgba(180,83,9,0.04); }
+  .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: var(--surface); }
+  .tab-content { display: none; padding: 24px 0 0; }
+  .tab-content.active { display: block; }
+
+  .invoice-rows { border-radius: var(--radius); }
+  .invoice-row { display: grid; grid-template-columns: 1fr 1fr 1fr 100px 36px 36px; gap: 12px; align-items: start; padding: 20px; margin-bottom: 6px; background: var(--surface); border: 1px solid var(--border-light); border-radius: var(--radius-sm); transition: background var(--transition); }
+  .invoice-row:last-child { margin-bottom: 0; }
+  .invoice-row:hover { background: var(--surface-hover); }
+  .invoice-row.existing { grid-template-columns: 1fr 1fr 1fr 100px 36px 36px; }
+  .invoice-row.existing .meta-editor { border-top-color: #b45330; }
+  .invoice-row.row-error { background: var(--error-soft); }
+
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--text-muted); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+  .field input, .field select { padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; outline: none; background: var(--surface); transition: all var(--transition); color: var(--text); font-family: 'Inter', sans-serif; }
+  .field input:focus, .field select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(180,83,9,0.08); }
+  .field input.input-error, .field select.input-error { border-color: var(--error); }
+  .field input.input-error:focus, .field select.input-error:focus { box-shadow: 0 0 0 3px rgba(190,18,60,0.1); }
+  .field-msg { font-size: 11px; color: var(--error); min-height: 14px; font-weight: 500; }
+  .required { color: var(--error); margin-left: 1px; }
+
+  .remove-btn { background: transparent; border: 1.5px solid #be123c; color: #be123c; border-radius: var(--radius-sm); cursor: pointer; padding: 0; font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center; height: 38px; width: 100%; transition: all var(--transition); opacity: 0.55; }
+  .remove-btn:hover { opacity: 1; background: var(--error-soft); border-color: #be123c; color: #be123c; }
+
+  .add-btn { background: var(--surface); border: 1.5px dashed var(--primary); color: var(--primary); padding: 9px 20px; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; font-weight: 500; margin-top: 12px; transition: all var(--transition); font-family: 'Inter', sans-serif; }
+  .add-btn:hover { background: var(--primary-soft); border-color: var(--primary); }
+
+  .submit-btn { background: var(--primary); color: #fff; border: none; padding: 11px 28px; border-radius: var(--radius-sm); cursor: pointer; font-size: 14px; font-weight: 600; margin-top: 20px; transition: all var(--transition); box-shadow: 0 1px 2px rgba(180,83,9,0.3); font-family: 'Inter', sans-serif; }
+  .submit-btn:hover { background: var(--primary-hover); box-shadow: 0 2px 8px rgba(180,83,9,0.4); transform: translateY(-1px); }
+  .submit-btn:disabled { background: var(--border); color: var(--text-muted); box-shadow: none; cursor: not-allowed; transform: none; }
+
+  .existing-select { padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; width: 100%; outline: none; background: var(--surface); color: var(--text); transition: all var(--transition); font-family: 'Inter', sans-serif; }
+  .existing-select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(180,83,9,0.08); }
+
+  .results { margin-top: 4px; }
+  .results table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+  .results th, .results td { padding: 10px 16px; text-align: left; border-bottom: 1px solid var(--border-light); }
+  .results th { background: var(--surface-hover); font-weight: 600; color: var(--text-secondary); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .results tr:last-child td { border-bottom: none; }
+  .results .success { color: var(--success); font-weight: 500; }
+  .results .error { color: var(--error); font-weight: 500; }
+  .results a { color: var(--primary); text-decoration: none; font-weight: 500; }
+  .results a:hover { text-decoration: underline; }
+  .results tr:hover td { background: var(--surface-hover); }
+
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; letter-spacing: 0.01em; }
+  .badge-success { background: var(--success-soft); color: var(--success); }
+  .badge-error { background: var(--error-soft); color: var(--error); }
+
+  .spinner { display: none; width: 18px; height: 18px; border: 2.5px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.6s linear infinite; margin-left: 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .submit-wrap { display: flex; align-items: center; }
+  #finalizeWrap { display: flex; align-items: center; gap: 12px; }
+
+  .status-msg { padding: 12px 20px; border-radius: 10px; margin-bottom: 20px; display: none; font-size: 13px; font-weight: 500; }
+  .status-msg.error { display: block; background: var(--error-soft); color: var(--error); border: 1px solid rgb(254,205,211); }
+  .status-msg.success { display: block; background: var(--success-soft); color: var(--success); border: 1px solid rgb(185,227,155); }
+
+  .fetching { color: var(--text-muted); font-size: 13px; }
+  .reload-btn { background: var(--surface); border: 1.5px solid var(--border); padding: 6px 14px; border-radius: var(--radius-sm); cursor: pointer; font-size: 12px; font-weight: 500; color: var(--text-secondary); transition: all var(--transition); font-family: 'Inter', sans-serif; }
+  .reload-btn:hover { background: var(--surface-hover); border-color: var(--primary); color: var(--primary); }
+
+  details summary { font-size: 13px; font-weight: 500; padding: 4px 0; cursor: pointer; color: var(--primary); }
+  details summary:hover { color: var(--primary-hover); }
+
+  #newCustomerName { padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; outline: none; background: var(--surface); transition: all var(--transition); color: var(--text); font-family: 'Inter', sans-serif; }
+  #newCustomerName:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(180,83,9,0.08); }
+
+  .meta-btn { background: transparent; border: 1.5px solid #ca8a04; color: #ca8a04; border-radius: var(--radius-sm); cursor: pointer; padding: 0; font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; height: 38px; width: 100%; transition: all var(--transition); opacity: 0.55; }
+  .meta-btn:hover, .meta-btn.active { opacity: 1; background: var(--accent-soft); border-color: #ca8a04; color: #ca8a04; }
+  .meta-editor { grid-column: 1 / -1; border-top: 1px solid #b45330; margin-top: 8px; padding-top: 14px; display: none; }
+  .meta-editor.open { display: block; }
+  .meta-header { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+  .meta-pair { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .meta-pair input { flex: 1; padding: 6px 10px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 12px; outline: none; background: var(--surface); font-family: 'JetBrains Mono', monospace; color: var(--text); }
+  .meta-pair input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(180,83,9,0.08); }
+  .meta-pair .meta-del { background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 2px 4px; border-radius: 4px; font-size: 16px; line-height: 1; transition: all var(--transition); }
+  .meta-pair .meta-del:hover { color: var(--error); background: var(--error-soft); }
+  .meta-add-btn { background: none; border: 1px dashed var(--primary); color: var(--primary); padding: 5px 14px; border-radius: var(--radius-sm); cursor: pointer; font-size: 12px; font-weight: 500; margin-top: 4px; transition: all var(--transition); font-family: 'Inter', sans-serif; }
+  .meta-add-btn:hover { background: var(--primary-soft); border-color: var(--primary); }
+
+  textarea { font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+
+  html.dark {
+    --bg: #0f0c0a;
+    --surface: #1a1614;
+    --surface-hover: #231e1b;
+    --border: #29231f;
+    --border-light: #231e1b;
+    --text: #f0ece8;
+    --text-secondary: #a89888;
+    --text-muted: #7a6b5e;
+    --primary: #fbbf24;
+    --primary-soft: rgba(251,191,36,0.12);
+    --primary-hover: #f59e0b;
+    --accent: #fcd34d;
+    --accent-soft: rgba(252,211,77,0.1);
+    --success: #84cc16;
+    --success-soft: rgba(77,124,15,0.12);
+    --error: #fb7185;
+    --error-soft: rgba(190,18,60,0.12);
+    --shadow: 0 1px 2px rgba(0,0,0,0.3);
+    --shadow-lg: 0 4px 20px rgba(0,0,0,0.45);
+  }
+  html.dark .invoice-row.row-error { border-color: #4a0e1c; background: #160d0c; }
+  html.dark .remove-btn:hover { background: var(--error-soft); border-color: #4a0e1c; color: #fb7185; }
+  html.dark .submit-btn:disabled { background: #29231f; color: #7a6b5e; }
+  html.dark details summary { color: var(--primary); }
+  html.dark textarea { background: var(--surface); border-color: var(--border) !important; color: var(--text); }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: none; backdrop-filter: blur(3px); }
+  .modal-overlay.open { display: block; }
+  .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 90vw; max-width: 900px; max-height: 85vh; background: #0d0c0a; border-radius: 12px; border: 1px solid #29231f; box-shadow: 0 20px 60px rgba(0,0,0,0.3); z-index: 201; display: none; flex-direction: column; overflow: hidden; }
+  .modal.open { display: flex; }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid #29231f; flex-shrink: 0; background: #0d0c0a; }
+  .modal-header h3 { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; color: #a89888; letter-spacing: 0.02em; }
+  .modal-header h3::before { content: '$ '; color: #84cc16; }
+  .modal-close { background: none; border: none; cursor: pointer; color: #7a6b5e; padding: 2px 8px; border-radius: 4px; font-size: 18px; line-height: 1; transition: all var(--transition); font-family: 'JetBrains Mono', monospace; }
+  .modal-close:hover { color: #f0ece8; background: rgba(255,255,255,0.06); }
+  .modal-body { padding: 16px 20px; overflow-y: auto; flex: 1; background: #0d0c0a; }
+  .modal-body pre { font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; color: #f0ece8; margin: 0; }
+  .modal-body pre .key { color: #fbbf24; }
+  .modal-body pre .string { color: #84cc16; }
+  .modal-body pre .number { color: #fb7185; }
+  .modal-body pre .bool { color: #38bdf8; }
+  .modal-body pre .null { color: #7a6b5e; }
+  .modal-body pre .bracket { color: #a89888; }
+
+  @media (max-width: 768px) {
+    .container { padding: 0 16px 32px; }
+    .card { padding: 20px; border-radius: 12px; }
+    .app-header .container { flex-wrap: wrap; gap: 8px; }
+    .app-header h1 { font-size: 18px; }
+    .app-header .subtitle { display: none; }
+    .batch-summary { font-size: 11px; }
+    .batch-summary .count { display: none; }
+    .settings-btn span { display: none; }
+    .settings-btn { padding: 8px 10px; }
+    .header-acct { font-size: 10px; padding: 3px 8px; }
+    .invoice-row { grid-template-columns: 1fr; gap: 6px; padding: 14px; margin-bottom: 4px; }
+    .invoice-row.existing { grid-template-columns: 1fr; }
+    .field { gap: 2px; }
+    .field input, .field select { padding: 7px 10px; }
+    .field label { font-size: 10px; }
+    .meta-btn, .remove-btn { height: 34px; }
+    .meta-editor { padding-top: 10px; margin-top: 4px; }
+    .tab-btn { padding: 10px 16px; font-size: 12px; }
+    .tabs { flex-wrap: wrap; }
+    .sidebar { width: 100%; left: -100%; }
+    .results table { font-size: 12px; }
+    .results th, .results td { padding: 8px 12px; }
+    .add-account-form .form-actions { flex-direction: column; }
+    .add-account-form .form-actions button { width: 100%; justify-content: center; }
+    .account-row { padding: 10px 16px; }
+    .sidebar-header { padding: 14px 16px; }
+    .submit-btn { width: 100%; justify-content: center; }
+    .meta-pair { flex-direction: column; }
+    .meta-pair input { width: 100%; }
+  }
+
+  @media (max-width: 480px) {
+    .container { padding: 0 12px 24px; }
+    .card { padding: 16px; border-radius: 10px; }
+    .app-header { padding: 10px 0; }
+    .app-header h1 { font-size: 16px; }
+    .app-header .subtitle { display: none; }
+    .invoice-row { padding: 10px; gap: 4px; }
+    .field { gap: 2px; }
+    .field input, .field select { font-size: 16px; padding: 6px 8px; }
+    .field label { font-size: 9px; }
+    .meta-btn, .remove-btn { height: 32px; font-size: 14px; }
+    .meta-editor { padding-top: 8px; margin-top: 2px; }
+    h2 { font-size: 14px; }
+    .tab-btn { padding: 8px 12px; font-size: 11px; }
+    .results table { font-size: 11px; }
+    .results th, .results td { padding: 6px 8px; }
+    .batch-summary { font-size: 10px; padding: 3px 8px; }
+    .settings-btn { padding: 6px 8px; font-size: 12px; }
+    .remove-all-btn { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <h3>Settings</h3>
+    <button class="sidebar-close" onclick="toggleSidebar()">&times;</button>
+  </div>
+  <div class="sidebar-tabs">
+    <button class="sidebar-tab active" data-sidebar-tab="stripe">Stripe</button>
+  </div>
+  <div class="sidebar-section-title">Current Account</div>
+  <div class="account-detail" id="currentAccountDetail">
+    <table>
+      <tr><td>Name</td><td id="curAcctName">&mdash;</td></tr>
+      <tr><td>Mode</td><td id="curAcctMode">&mdash;</td></tr>
+      <tr><td>Publishable Key</td><td id="curAcctPubKey" class="masked-key">&mdash;</td></tr>
+      <tr><td>Secret Key</td><td id="curAcctSecKey" class="masked-key">&mdash;</td></tr>
+    </table>
+  </div>
+  <div class="sidebar-section-title">
+    <span id="addAcctTitle">Add Account</span>
+    <button class="btn-icon" onclick="openAddForm()" title="Add new Stripe account">+</button>
+  </div>
+  <div class="add-account-form" id="addAccountForm">
+    <div class="field">
+      <label>Account Name</label>
+      <input type="text" id="acctName" placeholder="e.g. My Store">
+    </div>
+    <div class="field">
+      <label>Publishable Key</label>
+      <input type="text" id="acctPubKey" placeholder="pk_test_... or pk_live_...">
+    </div>
+    <div class="field">
+      <label>Secret Key</label>
+      <input type="text" id="acctSecKey" placeholder="sk_test_... or sk_live_...">
+    </div>
+    <div class="field">
+      <label>Environment</label>
+      <select id="acctEnv">
+        <option value="prod">Production</option>
+        <option value="test">Test</option>
+      </select>
+    </div>
+    <div class="form-actions">
+      <button class="btn-save" onclick="saveAccount()" id="saveAcctBtn">Save</button>
+      <button class="btn-cancel" onclick="closeAddForm()">Cancel</button>
+    </div>
+  </div>
+  <div class="sidebar-section-title">Accounts</div>
+  <div class="acct-search">
+    <input type="text" id="acctSearch" placeholder="Search accounts..." oninput="renderAccountList()">
+  </div>
+  <div class="acct-list" id="acctList"></div>
+</div>
+
+<div class="app-header">
+  <div class="container">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <rect x="5" y="3" width="20" height="28" rx="3" fill="#d97706" opacity="0.3"/>
+        <rect x="10" y="1" width="20" height="28" rx="3" fill="#d97706" opacity="0.6"/>
+        <rect x="15" y="5" width="18" height="28" rx="3" fill="#f59e0b" stroke="#fbbf24" stroke-width="1.2"/>
+        <line x1="21" y1="16" x2="27" y2="16" stroke="#fffbeb" stroke-width="1.8" stroke-linecap="round"/>
+        <line x1="21" y1="20.5" x2="27" y2="20.5" stroke="#fffbeb" stroke-width="1.8" stroke-linecap="round"/>
+        <line x1="21" y1="25" x2="25" y2="25" stroke="#fffbeb" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="19.5" cy="13" r="1.2" fill="#f472b6"/>
+      </svg>
+      <div>
+        <h1>Stripe Batch Invoice Creator</h1>
+        <div class="subtitle">Create and manage batch invoices</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span id="batchSummary" class="batch-summary"><span class="count" id="batchCount"></span></span>
+      <span id="headerActiveAccount" class="header-acct"></span>
+      <button class="dark-toggle" onclick="toggleDark()" id="darkToggle" title="Toggle dark mode">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <button class="settings-btn" onclick="toggleSidebar()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:4px;"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        Stripe Accounts
+      </button>
+    </div>
+  </div>
+</div>
+<div class="container">
+
+  <div id="statusMsg" class="status-msg"></div>
+
+  <div class="card">
+    <details style="margin-bottom:16px;">
+      <summary style="cursor:pointer;font-weight:600;font-size:14px;color:var(--primary);">Paste JSON to fill rows</summary>
+      <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+        <div class="field">
+          <label>Paste JSON array</label>
+          <textarea id="jsonInput" rows="4" style="width:100%;padding:8px 10px;border:1.5px solid var(--border);border-radius:4px;font-size:13px;font-family:monospace;background:var(--surface);color:var(--text);" placeholder='[{"amount": 98.75, "currency": "EUR", "payment_ref": "TANDEM-104955", "description": "Consulting services", "metadata": {"order_id": "123", "sku": "ABC"}}]'></textarea>
+        </div>
+        <div>
+          <button class="add-btn" onclick="parseJsonAndFill()" style="border-style:solid;" title="Parse the JSON above and fill invoice rows with amount, currency, and reference">Parse & Fill Rows</button>
+        </div>
+      </div>
+    </details>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="new" title="Create a new Stripe customer and draft invoices for them">New Customers</button>
+      <button class="tab-btn" data-tab="existing" title="Select an existing Stripe customer and draft invoices for them">Existing Customers</button>
+    </div>
+
+    <div id="tab-new" class="tab-content active">
+      <p style="color:var(--text-secondary);margin-bottom:16px;font-size:14px;">Create a customer and add multiple invoices for them.</p>
+      <div class="field" style="margin-bottom:16px;max-width:400px;">
+        <label>Customer Name <span class="required">*</span></label>
+        <input type="text" id="newCustomerName" placeholder="e.g. Acme Inc." style="padding:8px 10px;border:1.5px solid var(--border);border-radius:4px;font-size:14px;width:100%;background:var(--surface);color:var(--text);">
+      </div>
+      <div id="newRows" class="invoice-rows"></div>
+      <button class="add-btn" onclick="addNewRow()" title="Add another invoice line to the batch">+ Add invoice row</button>
+      <button class="add-btn remove-all-btn" onclick="clearRows('new')" style="border-color:var(--error-soft);color:var(--error);margin-left:8px;display:none;" title="Remove all invoice rows">Remove All</button>
+      <div class="submit-wrap">
+        <button class="submit-btn" onclick="submitAll('new')" id="submitNew" title="Create one Stripe customer + draft invoices (no finalize yet)" disabled>Create Draft Invoices</button>
+        <div class="spinner" id="spinnerNew"></div>
+      </div>
+    </div>
+
+    <div id="tab-existing" class="tab-content">
+      <p style="color:var(--text-secondary);margin-bottom:8px;font-size:14px;">Select an existing Stripe customer and create invoices for them.</p>
+      <div class="field" style="margin-bottom:16px;max-width:400px;">
+        <label>Select Customer</label>
+        <select id="existingCustomerSelect" class="existing-select"></select>
+        <div style="margin-top:6px;display:flex;gap:8px;align-items:center;">
+          <span class="fetching" id="fetchStatus">Loading customers...</span>
+          <button class="reload-btn" onclick="loadCustomers()" title="Refresh the customer list from Stripe">Reload</button>
+        </div>
+      </div>
+      <div id="existingRows" class="invoice-rows"></div>
+      <button class="add-btn" onclick="addExistingRow()" title="Add another invoice line for the selected customer">+ Add invoice row for this customer</button>
+      <button class="add-btn remove-all-btn" onclick="clearRows('existing')" style="border-color:var(--error-soft);color:var(--error);margin-left:8px;display:none;" title="Remove all invoice rows">Remove All</button>
+      <div class="submit-wrap">
+        <button class="submit-btn" onclick="submitAll('existing')" id="submitExisting" title="Create draft invoices for the selected customer (no finalize yet)" disabled>Create Draft Invoices</button>
+        <div class="spinner" id="spinnerExisting"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="resultsCard" style="display:none;">
+    <h2>Results</h2>
+    <div class="results" id="resultsContainer"></div>
+    <div id="finalizeWrap" style="display:none;margin-top:16px;">
+      <button class="submit-btn" onclick="finalizeAll()" id="finalizeBtn" title="Finalize and send all draft invoices to the customer">Finalize All Invoices</button>
+      <div class="spinner" id="spinnerFinalize"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="payloadOverlay" onclick="closePayload()"></div>
+<div class="modal" id="payloadModal">
+  <div class="modal-header">
+    <h3>Invoice Payload</h3>
+    <button class="modal-close" onclick="closePayload()">&times;</button>
+  </div>
+  <div class="modal-body"><pre id="payloadContent"></pre></div>
+</div>
+
+<script>
+let customerList = [];
+let lastDraftResults = [];
+let lastPayloads = [];
+
+const currencies = ['eur', 'usd', 'sek'];
+
+function randomStr() { return Math.random().toString(36).substring(2, 8); }
+
+function toggleMeta(btn) {
+  const row = btn.closest('.invoice-row');
+  const editor = row.querySelector('.meta-editor');
+  const isOpen = editor.classList.toggle('open');
+  btn.classList.toggle('active', isOpen);
+  if (isOpen && editor.querySelectorAll('.meta-pair').length === 0) {
+    addMetaPair(editor.querySelector('.meta-add-btn'));
+  }
+  if (!window._loading) saveState();
+}
+
+function addMetaPair(btn, key, value) {
+  const editor = btn.closest('.meta-editor');
+  const container = editor.querySelector('.meta-pairs');
+  const pair = document.createElement('div');
+  pair.className = 'meta-pair';
+  pair.innerHTML = `<input class="meta-key" placeholder="Key" value="${escHtml(key || '')}"><input class="meta-val" placeholder="Value" value="${escHtml(value || '')}"><button class="meta-del" onclick="removeMetaPair(this)" title="Remove">\u00d7</button>`;
+  container.appendChild(pair);
+  if (!window._loading) saveState();
+}
+
+function removeMetaPair(btn) {
+  btn.closest('.meta-pair').remove();
+  if (!window._loading) saveState();
+}
+
+function collectMeta(row) {
+  const editor = row.querySelector('.meta-editor');
+  if (!editor || !editor.classList.contains('open')) return undefined;
+  const obj = {};
+  editor.querySelectorAll('.meta-pair').forEach(pair => {
+    const key = pair.querySelector('.meta-key').value.trim();
+    const val = pair.querySelector('.meta-val').value.trim();
+    if (key) obj[key] = val;
+  });
+  return Object.keys(obj).length ? obj : undefined;
+}
+
+function metaEntries(meta) {
+  if (!meta) return [];
+  if (Array.isArray(meta)) return meta;
+  if (typeof meta === 'object') return Object.entries(meta).map(([k, v]) => ({ key: k, value: String(v) }));
+  return [];
+}
+
+function addNewRow(ref, amount, currency, desc, meta, skipValidate) {
+  const container = document.getElementById('newRows');
+  const div = document.createElement('div');
+  div.className = 'invoice-row';
+  div.innerHTML = `
+    <div class="field"><label>Description</label><input type="text" class="inv-desc" value="${escHtml(desc || '')}" placeholder="e.g. Consulting"><span class="field-msg"></span></div>
+    <div class="field"><label>Invoice Ref</label><input type="text" class="inv-ref" value="${escHtml(ref || '')}" placeholder="e.g. INV-001"><span class="field-msg"></span></div>
+    <div class="field"><label>Amount <span class="required">*</span></label><input type="number" class="inv-amount" step="0.01" min="0.5" value="${amount != null ? amount : ''}" placeholder="0.00"><span class="field-msg"></span></div>
+    <div class="field"><label>Currency <span class="required">*</span></label><select class="inv-currency"></select><span class="field-msg"></span></div>
+    <div class="field"><label>&nbsp;</label><button class="meta-btn" onclick="toggleMeta(this)" title="Add metadata">\u2699</button><span class="field-msg"></span></div>
+    <div class="field"><label>&nbsp;</label><button class="remove-btn" onclick="removeRow(this,'new')" title="Remove this row">\u00d7</button><span class="field-msg"></span></div>
+    <div class="meta-editor">
+      <div class="meta-header">Metadata</div>
+      <div class="meta-pairs"></div>
+      <button class="meta-add-btn" type="button" onclick="addMetaPair(this)">+ Add key-value pair</button>
+    </div>
+  `;
+  const sel = div.querySelector('.inv-currency');
+  currencies.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c.toUpperCase(); sel.appendChild(o); });
+  sel.value = currency && currencies.includes(currency.toLowerCase()) ? currency.toLowerCase() : 'usd';
+  container.appendChild(div);
+  if (meta) {
+    const editor = div.querySelector('.meta-editor');
+    const addBtn = editor.querySelector('.meta-add-btn');
+    metaEntries(meta).forEach(({ key, value }) => addMetaPair(addBtn, key, value));
+    if (metaEntries(meta).length > 0) {
+      editor.classList.add('open');
+      div.querySelector('.meta-btn').classList.add('active');
+    }
+  }
+  if (!skipValidate) validateRows('new');
+  return div;
+}
+
+function addExistingRow(ref, amount, currency, desc, meta, skipValidate) {
+  const container = document.getElementById('existingRows');
+  const div = document.createElement('div');
+  div.className = 'invoice-row existing';
+  div.innerHTML = `
+    <div class="field"><label>Description</label><input type="text" class="inv-desc" value="${escHtml(desc || '')}" placeholder="e.g. Consulting"><span class="field-msg"></span></div>
+    <div class="field"><label>Invoice Ref</label><input type="text" class="inv-ref" value="${escHtml(ref || '')}" placeholder="e.g. INV-001"><span class="field-msg"></span></div>
+    <div class="field"><label>Amount <span class="required">*</span></label><input type="number" class="inv-amount" step="0.01" min="0.5" value="${amount != null ? amount : ''}" placeholder="0.00"><span class="field-msg"></span></div>
+    <div class="field"><label>Currency <span class="required">*</span></label><select class="inv-currency"></select><span class="field-msg"></span></div>
+    <div class="field"><label>&nbsp;</label><button class="meta-btn" onclick="toggleMeta(this)" title="Add metadata">\u2699</button><span class="field-msg"></span></div>
+    <div class="field"><label>&nbsp;</label><button class="remove-btn" onclick="removeRow(this,'existing')" title="Remove this row">\u00d7</button><span class="field-msg"></span></div>
+    <div class="meta-editor">
+      <div class="meta-header">Metadata</div>
+      <div class="meta-pairs"></div>
+      <button class="meta-add-btn" type="button" onclick="addMetaPair(this)">+ Add key-value pair</button>
+    </div>
+  `;
+    const sel = div.querySelector('.inv-currency');
+  currencies.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c.toUpperCase(); sel.appendChild(o); });
+  sel.value = currency && currencies.includes(currency.toLowerCase()) ? currency.toLowerCase() : 'usd';
+  container.appendChild(div);
+  if (meta) {
+    const editor = div.querySelector('.meta-editor');
+    const addBtn = editor.querySelector('.meta-add-btn');
+    metaEntries(meta).forEach(({ key, value }) => addMetaPair(addBtn, key, value));
+    if (metaEntries(meta).length > 0) {
+      editor.classList.add('open');
+      div.querySelector('.meta-btn').classList.add('active');
+    }
+  }
+  if (!skipValidate) validateRows('existing');
+  return div;
+}
+
+function removeRow(el, mode) {
+  el.closest('.invoice-row').remove();
+  validateRows(mode);
+}
+
+function clearRows(mode) {
+  const container = document.getElementById(mode === 'new' ? 'newRows' : 'existingRows');
+  container.innerHTML = '';
+  if (mode === 'new') addNewRow(); else addExistingRow();
+  validateRows(mode);
+}
+
+function validateRows(mode) {
+  let valid = true;
+
+  const custInput = document.getElementById(mode === 'new' ? 'newCustomerName' : 'existingCustomerSelect');
+  const custVal = mode === 'new' ? custInput.value.trim() : custInput.value;
+  if (!custVal) valid = false;
+
+  const rows = document.querySelectorAll(`#${mode === 'new' ? 'newRows' : 'existingRows'} .invoice-row`);
+
+  for (const row of rows) {
+    row.classList.remove('row-error');
+    row.querySelectorAll('.inv-ref, .inv-amount, .inv-currency').forEach(el => {
+      el.classList.remove('input-error');
+      const msg = el.parentElement.querySelector('.field-msg');
+      if (msg) msg.textContent = '';
+    });
+  }
+
+  const refCount = {};
+  for (const row of rows) {
+    const ref = row.querySelector('.inv-ref').value.trim();
+    refCount[ref] = (refCount[ref] || 0) + 1;
+  }
+
+  for (const row of rows) {
+    const ref = row.querySelector('.inv-ref');
+    const amount = row.querySelector('.inv-amount');
+    const currency = row.querySelector('.inv-currency');
+    const refVal = ref.value.trim();
+    const amountVal = parseFloat(amount.value);
+
+    let rowValid = true;
+
+    if (refVal && refCount[refVal] > 1) {
+      markField(ref, 'Duplicate ref');
+      rowValid = false;
+    }
+
+    if (isNaN(amountVal) || amountVal <= 0) {
+      markField(amount, 'Required');
+      rowValid = false;
+    }
+
+    if (!rowValid) valid = false;
+    row.classList.toggle('row-error', !rowValid);
+  }
+
+  document.getElementById(mode === 'new' ? 'submitNew' : 'submitExisting').disabled = !valid;
+
+  const showRemove = rows.length > 1;
+  const removeAllBtn = document.querySelector(`#tab-${mode} .remove-all-btn`);
+  if (removeAllBtn) removeAllBtn.style.display = showRemove ? '' : 'none';
+  rows.forEach((row, i) => {
+    const btn = row.querySelector('.remove-btn');
+    if (btn) btn.style.display = showRemove || i > 0 ? '' : 'none';
+  });
+
+  if (!window._loading) saveState();
+  if (!window._loading) updateBatchSummary();
+}
+
+function updateBatchSummary() {
+  const el = document.getElementById('batchSummary');
+  const rows = document.querySelectorAll('#newRows .invoice-row, #existingRows .invoice-row');
+  let count = 0;
+  rows.forEach(row => {
+    const amount = parseFloat(row.querySelector('.inv-amount')?.value);
+    if (!isNaN(amount) && amount > 0) count++;
+  });
+  if (count > 0) {
+    document.getElementById('batchCount').textContent = count + ' invoice' + (count > 1 ? 's' : '');
+    if (!el.classList.contains('visible')) el.classList.add('visible');
+    el.classList.remove('pulse');
+    void el.offsetWidth;
+    el.classList.add('pulse');
+  } else {
+    el.classList.remove('visible');
+  }
+}
+
+function saveState() {
+  const newRows = [];
+  document.querySelectorAll('#newRows .invoice-row').forEach(row => {
+    const metaPairs = [];
+    const editor = row.querySelector('.meta-editor');
+    if (editor && editor.classList.contains('open')) {
+      editor.querySelectorAll('.meta-pair').forEach(p => {
+        metaPairs.push({ key: p.querySelector('.meta-key').value, value: p.querySelector('.meta-val').value });
+      });
+    }
+    newRows.push({
+      description: row.querySelector('.inv-desc').value,
+      ref: row.querySelector('.inv-ref').value,
+      amount: row.querySelector('.inv-amount').value,
+      currency: row.querySelector('.inv-currency').value,
+      metadata: metaPairs,
+    });
+  });
+
+  const existingRows = [];
+  document.querySelectorAll('#existingRows .invoice-row').forEach(row => {
+    const metaPairs = [];
+    const editor = row.querySelector('.meta-editor');
+    if (editor && editor.classList.contains('open')) {
+      editor.querySelectorAll('.meta-pair').forEach(p => {
+        metaPairs.push({ key: p.querySelector('.meta-key').value, value: p.querySelector('.meta-val').value });
+      });
+    }
+    existingRows.push({
+      description: row.querySelector('.inv-desc').value,
+      ref: row.querySelector('.inv-ref').value,
+      amount: row.querySelector('.inv-amount').value,
+      currency: row.querySelector('.inv-currency').value,
+      metadata: metaPairs,
+    });
+  });
+
+  const state = {
+    newCustomerName: document.getElementById('newCustomerName').value,
+    existingCustomerId: document.getElementById('existingCustomerSelect').value,
+    newRows,
+    existingRows,
+  };
+
+  try { localStorage.setItem('invoiceCreatorState', JSON.stringify(state)); } catch (e) {}
+}
+
+function restoreState() {
+  let raw;
+  try { raw = localStorage.getItem('invoiceCreatorState'); } catch (e) {}
+  if (!raw) return;
+
+  let state;
+  try { state = JSON.parse(raw); } catch (e) { return; }
+
+  document.getElementById('newCustomerName').value = state.newCustomerName || '';
+
+  if (state.existingCustomerId) {
+    document.getElementById('existingCustomerSelect').value = state.existingCustomerId;
+  }
+
+  if (state.newRows && state.newRows.length > 0) {
+    const container = document.getElementById('newRows');
+    container.innerHTML = '';
+    state.newRows.forEach(r => addNewRow(r.ref, r.amount, r.currency, r.description, r.metadata));
+  }
+
+  if (state.existingRows && state.existingRows.length > 0) {
+    const container = document.getElementById('existingRows');
+    container.innerHTML = '';
+    state.existingRows.forEach(r => addExistingRow(r.ref, r.amount, r.currency, r.description, r.metadata));
+  }
+
+  validateRows('new');
+  validateRows('existing');
+}
+
+function clearSavedState() {
+  try { localStorage.removeItem('invoiceCreatorState'); } catch (e) {}
+}
+
+function markField(el, msg) {
+  el.classList.add('input-error');
+  const msgEl = el.parentElement.querySelector('.field-msg');
+  if (msgEl) msgEl.textContent = msg;
+}
+
+function clearField(el) {
+  el.classList.remove('input-error');
+  const msgEl = el.parentElement.querySelector('.field-msg');
+  if (msgEl) msgEl.textContent = '';
+}
+
+function parseJsonAndFill() {
+  const raw = document.getElementById('jsonInput').value.trim();
+  if (!raw) { showStatus('Paste JSON data first.', 'error'); return; }
+
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (e) {
+    showStatus('Invalid JSON: ' + e.message, 'error');
+    return;
+  }
+  if (!Array.isArray(data) || data.length === 0) {
+    showStatus('JSON must be a non-empty array.', 'error');
+    return;
+  }
+
+  for (const item of data) {
+    const ref = (item.payment_ref || item.raw_ref || '').trim();
+    const amount = item.amount != null ? item.amount : '';
+    const currency = (item.currency || 'eur').toLowerCase();
+    const desc = (item.description || '').trim();
+    const meta = metaEntries(item.metadata);
+    addNewRow(ref, amount, currency, desc, meta, true);
+  }
+
+  document.querySelector('[data-tab="new"]').click();
+  validateRows('new');
+  showStatus(`Filled ${data.length} row(s) from JSON.`, 'success');
+}
+
+function escHtml(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showStatus(msg, type) {
+  const el = document.getElementById('statusMsg');
+  el.textContent = msg;
+  el.className = 'status-msg ' + type;
+  el.style.display = '';
+  setTimeout(() => { if (el.classList.contains(type)) el.style.display = 'none'; }, 6000);
+}
+
+function getActiveAccountId() {
+  return localStorage.getItem('activeAccountId');
+}
+
+function setActiveAccountId(id) {
+  if (id) localStorage.setItem('activeAccountId', id);
+  else localStorage.removeItem('activeAccountId');
+}
+
+function getActiveSecretKey() {
+  const id = getActiveAccountId();
+  if (!id) return null;
+  const accounts = getAccounts();
+  const account = accounts.find(a => String(a.id) === String(id));
+  return account ? account.secret_key : null;
+}
+
+async function loadCustomers() {
+  const sel = document.getElementById('existingCustomerSelect');
+  const status = document.getElementById('fetchStatus');
+  const secretKey = getActiveSecretKey();
+  status.textContent = 'Loading customers...';
+  try {
+    const r = await fetch('/api/customers' + (secretKey ? '?secretKey=' + encodeURIComponent(secretKey) : ''));
+    const d = await r.json();
+    customerList = d.customers;
+    sel.innerHTML = '<option value="">-- Select a customer --</option>' +
+      d.customers.map(c => `<option value="${c.id}">${c.name} (${c.email || 'no email'})</option>`).join('');
+    status.textContent = d.customers.length > 0 ? `${d.customers.length} customer(s) loaded` : 'No customers found in Stripe';
+  } catch (e) {
+    status.textContent = 'Failed to load customers';
+    showStatus('Error loading customers: ' + e.message, 'error');
+  }
+}
+
+async function submitAll(mode) {
+  const btn = document.getElementById(mode === 'new' ? 'submitNew' : 'submitExisting');
+  const spinner = document.getElementById(mode === 'new' ? 'spinnerNew' : 'spinnerExisting');
+  btn.disabled = true;
+  spinner.style.display = 'inline-block';
+
+  const invoices = [];
+
+  if (mode === 'new') {
+    const customerName = document.getElementById('newCustomerName').value.trim();
+    if (!customerName) { showStatus('Customer name is required.', 'error'); btn.disabled = false; spinner.style.display = 'none'; return; }
+    const rows = document.querySelectorAll('#newRows .invoice-row');
+    if (rows.length === 0) { showStatus('Add at least one invoice row.', 'error'); btn.disabled = false; spinner.style.display = 'none'; return; }
+    for (const row of rows) {
+      const ref = row.querySelector('.inv-ref').value.trim();
+      const amount = parseFloat(row.querySelector('.inv-amount').value);
+      const currency = row.querySelector('.inv-currency').value;
+      const description = row.querySelector('.inv-desc').value.trim();
+      const metadata = collectMeta(row);
+      if (isNaN(amount) || amount <= 0) { showStatus('Valid amount is required in all rows.', 'error'); btn.disabled = false; spinner.style.display = 'none'; return; }
+      invoices.push({ customerName, referenceNumber: ref, amount, currency, description, metadata });
+    }
+  } else {
+    const custId = document.getElementById('existingCustomerSelect').value;
+    if (!custId) { showStatus('Select an existing customer.', 'error'); btn.disabled = false; spinner.style.display = 'none'; return; }
+    const rows = document.querySelectorAll('#existingRows .invoice-row');
+    if (rows.length === 0) { showStatus('Add at least one invoice row.', 'error'); btn.disabled = false; spinner.style.display = 'none'; return; }
+    for (const row of rows) {
+      const ref = row.querySelector('.inv-ref').value.trim();
+      const amount = parseFloat(row.querySelector('.inv-amount').value);
+      const currency = row.querySelector('.inv-currency').value;
+      const description = row.querySelector('.inv-desc').value.trim();
+      const metadata = collectMeta(row);
+      if (isNaN(amount) || amount <= 0) { showStatus('Valid amount is required in all rows.', 'error'); btn.disabled = false; spinner.style.display = 'none'; return; }
+      invoices.push({ customerId: custId, referenceNumber: ref, amount, currency, description, metadata });
+    }
+  }
+
+  try {
+    const secretKey = getActiveSecretKey();
+    const r = await fetch('/api/create-invoices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invoices, secretKey }),
+    });
+    const d = await r.json();
+    if (d.error) { showStatus('Error: ' + d.error, 'error'); btn.disabled = false; spinner.style.display = 'none'; return; }
+    lastDraftResults = d.results.filter(r => r.status === 'success');
+    renderResults(d.results, 'draft');
+    document.getElementById('resultsCard').style.display = 'block';
+    document.getElementById('finalizeWrap').style.display = lastDraftResults.length > 0 ? 'block' : 'none';
+    document.getElementById('resultsCard').scrollIntoView({ behavior: 'smooth' });
+    const successCount = d.results.filter(r => r.status === 'success').length;
+    const errCount = d.results.filter(r => r.status === 'error').length;
+    showStatus(`${successCount} draft invoice(s) created${errCount ? `, ${errCount} error(s)` : ''}`, errCount > 0 && successCount === 0 ? 'error' : 'success');
+    if (mode === 'existing') loadCustomers();
+  } catch (e) {
+    showStatus('Request failed: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+  }
+}
+
+async function finalizeAll() {
+  const btn = document.getElementById('finalizeBtn');
+  const spinner = document.getElementById('spinnerFinalize');
+  btn.disabled = true;
+  spinner.style.display = 'inline-block';
+
+  const invoiceIds = lastDraftResults.map(r => r.invoiceId);
+  const customerName = lastDraftResults[0]?.customerName || 'Existing customer';
+  if (invoiceIds.length === 0) { showStatus('No invoices to finalize.', 'error'); btn.disabled = false; spinner.style.display = 'none'; return; }
+
+  try {
+    const secretKey = getActiveSecretKey();
+    const r = await fetch('/api/finalize-invoices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invoiceIds, customerName, secretKey }),
+    });
+    const d = await r.json();
+    if (d.error) { showStatus('Error: ' + d.error, 'error'); btn.disabled = false; spinner.style.display = 'none'; return; }
+    renderResults(d.results, 'final');
+    document.getElementById('finalizeWrap').style.display = 'none';
+    const successCount = d.results.filter(r => r.status === 'success').length;
+    const errCount = d.results.filter(r => r.status === 'error').length;
+    showStatus(`${successCount} invoice(s) finalized${errCount ? `, ${errCount} error(s)` : ''}`, errCount > 0 && successCount === 0 ? 'error' : 'success');
+  } catch (e) {
+    showStatus('Finalize request failed: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+  }
+}
+
+function renderResults(results, phase) {
+  const container = document.getElementById('resultsContainer');
+  if (!results || results.length === 0) { container.innerHTML = '<p>No results.</p>'; return; }
+  if (phase === 'final') lastPayloads = results.map(r => r.payload || null);
+
+  let html = `<table><thead><tr><th>#</th><th>Invoice #</th><th>Description</th><th>Stripe ID</th><th>Status</th>`;
+  if (phase === 'draft') html += `<th>Amount</th><th>Currency</th>`;
+  if (phase === 'final') html += `<th>Links</th>`;
+  html += `</tr></thead><tbody>`;
+
+  results.forEach((r, i) => {
+    const badge = r.status === 'success'
+      ? '<span class="badge badge-success">Success</span>'
+      : `<span class="badge badge-error">Error</span>`;
+    html += `<tr>
+      <td>${i + 1}</td>
+      <td>${r.invoiceNumber || r.referenceNumber || '-'}</td>
+      <td style="font-size:12px;color:var(--text-secondary);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(r.description) || '-'}</td>
+      <td style="font-size:12px;">${r.invoiceId || '-'}</td>
+      <td>${badge}${r.error ? '<br><span style="font-size:12px;color:var(--error);">'+r.error+'</span>' : ''}</td>`;
+    if (phase === 'draft') {
+      html += `<td>${r.amount != null ? r.amount : '-'}</td><td>${(r.currency || '').toUpperCase()}</td>`;
+    }
+    if (phase === 'final') {
+      html += `<td>${r.hostedUrl ? `<a href="${r.hostedUrl}" target="_blank">View</a>` : ''} ${r.pdfUrl ? `| <a href="${r.pdfUrl}" target="_blank">PDF</a>` : ''}${r.payload ? ` | <a href="#" onclick="event.preventDefault();viewPayload(${i})" style="cursor:pointer;">JSON</a>` : ''}</td>`;
+    }
+    html += `</tr>`;
+  });
+  html += '</tbody></table>';
+
+  if (phase === 'draft') {
+    html += `<p style="margin-top:12px;font-size:13px;color:var(--text-secondary);">Draft invoices created. Review and click "Finalize All" above to finalize and send.</p>`;
+  }
+
+  container.innerHTML = html;
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+window._loading = true;
+addNewRow();
+addExistingRow();
+
+['newRows', 'existingRows'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => validateRows(id === 'newRows' ? 'new' : 'existing'));
+  el.addEventListener('change', () => validateRows(id === 'newRows' ? 'new' : 'existing'));
+});
+
+document.getElementById('newCustomerName').addEventListener('input', () => validateRows('new'));
+document.getElementById('existingCustomerSelect').addEventListener('change', () => validateRows('existing'));
+
+loadCustomers().then(() => {
+  try { restoreState(); } catch (e) { console.error(e); }
+  window._loading = false;
+  updateBatchSummary();
+});
+
+// --- Stripe Account Management (Sidebar) ---
+
+function getAccounts() {
+  try { return JSON.parse(localStorage.getItem('stripeAccounts')) || []; } catch (e) { return []; }
+}
+
+function saveAccounts(list) {
+  localStorage.setItem('stripeAccounts', JSON.stringify(list));
+}
+
+let nextAcctId = Date.now();
+let editingAccountId = null;
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarOverlay').classList.toggle('open');
+}
+
+function loadAccounts() {
+  renderCurrentAccount();
+  renderAccountList();
+}
+
+function renderCurrentAccount() {
+  const accounts = getAccounts();
+  const activeId = getActiveAccountId();
+  const active = activeId ? accounts.find(a => String(a.id) === String(activeId)) : null;
+  document.getElementById('curAcctName').textContent = active ? active.name : '\u2014';
+  document.getElementById('curAcctMode').textContent = active ? (active.stripe_env || 'prod') : '\u2014';
+  document.getElementById('curAcctPubKey').textContent = active ? maskKey(active.publishable_key) : '\u2014';
+  document.getElementById('curAcctSecKey').textContent = active ? maskKey(active.secret_key) : '\u2014';
+
+  const headerEl = document.getElementById('headerActiveAccount');
+  if (active) {
+    headerEl.textContent = active.name + ' (' + active.stripe_env + ')';
+    headerEl.className = 'header-acct active';
+  } else {
+    headerEl.textContent = 'No account selected';
+    headerEl.className = 'header-acct';
+  }
+}
+
+function maskKey(key) {
+  if (!key) return '\u2014';
+  if (key.length <= 8) return key;
+  return key.substring(0, 4) + '\u2022\u2022\u2022\u2022' + key.substring(key.length - 4);
+}
+
+function renderAccountList() {
+  const accounts = getAccounts();
+  const search = (document.getElementById('acctSearch').value || '').toLowerCase();
+  const list = document.getElementById('acctList');
+  const activeId = getActiveAccountId();
+  const filtered = accounts.filter(a => a.name.toLowerCase().includes(search));
+
+  if (filtered.length === 0) {
+    list.innerHTML = '<div style="padding:16px 20px;color:var(--text-muted);font-size:13px;">No accounts found.</div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(a => `
+    <div class="account-row ${String(a.id) === String(activeId) ? 'active' : ''}" onclick="activateAccount(${a.id})">
+      <span class="acct-name">${escHtml(a.name)}</span>
+      <span class="acct-id">${maskKey(a.publishable_key)}</span>
+      <span class="acct-actions">
+        <button onclick="event.stopPropagation();editAccount(${a.id})" title="Edit account">\u270E</button>
+        <button onclick="event.stopPropagation();deleteAccount(${a.id})" class="danger" title="Delete account">\uD83D\uDDD1</button>
+      </span>
+    </div>
+  `).join('');
+}
+
+function openAddForm() {
+  editingAccountId = null;
+  document.getElementById('addAcctTitle').textContent = 'Add Account';
+  document.getElementById('saveAcctBtn').textContent = 'Save';
+  document.getElementById('acctName').value = '';
+  document.getElementById('acctPubKey').value = '';
+  document.getElementById('acctSecKey').value = '';
+  document.getElementById('acctEnv').value = 'prod';
+  document.getElementById('addAccountForm').classList.add('open');
+}
+
+function editAccount(id) {
+  const accounts = getAccounts();
+  const account = accounts.find(a => String(a.id) === String(id));
+  if (!account) return;
+  editingAccountId = id;
+  document.getElementById('addAcctTitle').textContent = 'Edit Account';
+  document.getElementById('saveAcctBtn').textContent = 'Update';
+  document.getElementById('acctName').value = account.name;
+  document.getElementById('acctPubKey').value = account.publishable_key;
+  document.getElementById('acctSecKey').value = account.secret_key;
+  document.getElementById('acctEnv').value = account.stripe_env || 'prod';
+  document.getElementById('addAccountForm').classList.add('open');
+}
+
+function closeAddForm() {
+  document.getElementById('addAccountForm').classList.remove('open');
+  editingAccountId = null;
+  document.getElementById('acctName').value = '';
+  document.getElementById('acctPubKey').value = '';
+  document.getElementById('acctSecKey').value = '';
+  document.getElementById('acctEnv').value = 'prod';
+}
+
+function saveAccount() {
+  const name = document.getElementById('acctName').value.trim();
+  const publishable_key = document.getElementById('acctPubKey').value.trim();
+  const secret_key = document.getElementById('acctSecKey').value.trim();
+  const stripe_env = document.getElementById('acctEnv').value;
+
+  if (!name || !publishable_key || !secret_key) {
+    showStatus('Name, publishable key, and secret key are required.', 'error');
+    return;
+  }
+
+  const accounts = getAccounts();
+
+  if (editingAccountId) {
+    const idx = accounts.findIndex(a => String(a.id) === String(editingAccountId));
+    if (idx === -1) return;
+    accounts[idx] = { ...accounts[idx], name, publishable_key, secret_key, stripe_env };
+    saveAccounts(accounts);
+    closeAddForm();
+    renderCurrentAccount();
+    renderAccountList();
+    showStatus('Account "' + name + '" updated.', 'success');
+  } else {
+    const account = { id: nextAcctId++, name, publishable_key, secret_key, stripe_env };
+    accounts.push(account);
+    saveAccounts(accounts);
+    closeAddForm();
+    setActiveAccountId(account.id);
+    renderCurrentAccount();
+    renderAccountList();
+    showStatus('Account "' + name + '" added and activated.', 'success');
+  }
+}
+
+function activateAccount(id) {
+  const accounts = getAccounts();
+  const account = accounts.find(a => String(a.id) === String(id));
+  if (!account) return;
+  setActiveAccountId(id);
+  renderCurrentAccount();
+  renderAccountList();
+  showStatus('Switched to account "' + account.name + '".', 'success');
+}
+
+function deleteAccount(id) {
+  if (!confirm('Delete this account?')) return;
+  let accounts = getAccounts();
+  const wasActive = String(getActiveAccountId()) === String(id);
+  accounts = accounts.filter(a => String(a.id) !== String(id));
+  saveAccounts(accounts);
+  if (wasActive) setActiveAccountId(null);
+  renderCurrentAccount();
+  renderAccountList();
+  showStatus('Account deleted.', 'success');
+}
+
+function toggleDark() {
+  const html = document.documentElement;
+  const isDark = html.classList.toggle('dark');
+  localStorage.setItem('darkMode', isDark ? '1' : '');
+}
+
+function applyDarkPreference() {
+  if (localStorage.getItem('darkMode') === '1') {
+    document.documentElement.classList.add('dark');
+  }
+}
+
+function viewPayload(index) {
+  const payload = lastPayloads[index];
+  if (!payload) return;
+  let json = JSON.stringify(payload, null, 2);
+  json = json.replace(/("(?:[^"\\]|\\.)*")\s*:/g, '<span class="key">$1</span>:');
+  json = json.replace(/: "(.*?)"/g, ': <span class="string">$1</span>');
+  json = json.replace(/: (\d+(?:\.\d+)?)/g, ': <span class="number">$1</span>');
+  json = json.replace(/: (true|false)/g, ': <span class="bool">$1</span>');
+  json = json.replace(/: (null)/g, ': <span class="null">$1</span>');
+  json = json.replace(/([\[\]{}])/g, '<span class="bracket">$1</span>');
+  document.getElementById('payloadContent').innerHTML = json;
+  document.getElementById('payloadModal').classList.add('open');
+  document.getElementById('payloadOverlay').classList.add('open');
+}
+
+function closePayload() {
+  document.getElementById('payloadModal').classList.remove('open');
+  document.getElementById('payloadOverlay').classList.remove('open');
+}
+
+applyDarkPreference();
+loadAccounts();
+</script>
+</body>
+</html>
